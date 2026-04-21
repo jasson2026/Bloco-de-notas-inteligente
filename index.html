@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Note Pro - Voz & PDF</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        /* --- Reset e Variáveis de Estilo Profissional --- */
+        :root {
+            --bg-gradient: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            --panel-bg: rgba(255, 255, 255, 0.95);
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            
+            /* Cores de Ação */
+            --primary: #4f46e5; /* Indigo */
+            --primary-hover: #4338ca;
+            --voice-action: #ef4444; /* Red */
+            --voice-hover: #dc2626;
+            --pdf-action: #10b981; /* Emerald */
+            --pdf-hover: #059669;
+            
+            /* Feedback */
+            --status-success: #d1fae5;
+            --status-text-success: #065f46;
+            --status-listening: #fee2e2;
+            --status-text-listening: #991b1b;
+
+            --shadow-md: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            --transition: all 0.2s ease-in-out;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* --- Container Principal (Efeito Glassmorphism sutil) --- */
+        .app-container {
+            width: 100%;
+            max-width: 700px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            padding: 2.5rem;
+            border-radius: 20px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid rgba(255,255,255,0.2);
+            position: relative;
+        }
+
+        /* --- Cabeçalho --- */
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 1rem;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--primary);
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-top: 5px;
+        }
+
+        /* --- Área de Texto Refinada --- */
+        .note-wrapper {
+            position: relative;
+            margin-bottom: 1.5rem;
+        }
+
+        #note-area {
+            width: 100%;
+            height: 350px;
+            padding: 1.2rem;
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            resize: none;
+            font-size: 1rem;
+            line-height: 1.6;
+            color: var(--text-main);
+            background: #ffffff;
+            outline: none;
+            transition: var(--transition);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        #note-area:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
+        }
+
+        #note-area::placeholder {
+            color: #a0aec0;
+        }
+
+        /* --- Painel de Controles Moderno --- */
+        .controls-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        /* --- Estilo Base dos Botões --- */
+        .btn {
+            padding: 14px 20px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        /* Botão Voz */
+        .btn-voice {
+            background-color: var(--voice-action);
+            color: white;
+        }
+        .btn-voice:hover { background-color: var(--voice-hover); }
+
+        /* Botão Selecionar */
+        .btn-select {
+            background-color: #ffffff;
+            color: var(--text-main);
+            border: 2px solid var(--border-color);
+        }
+        .btn-select:hover { background-color: #f1f5f9; border-color: #cbd5e1; }
+
+        /* Botão PDF */
+        .btn-pdf {
+            background-color: var(--pdf-action);
+            color: white;
+            grid-column: span 2; /* Ocupa as duas colunas */
+            margin-top: 5px;
+        }
+        .btn-pdf:hover { background-color: var(--pdf-hover); }
+
+        /* Estado Desabilitado global */
+        .btn:disabled, .btn[disabled] {
+            opacity: 0.6;
+            cursor: not-allowed !important;
+            pointer-events: none;
+        }
+
+        /* Ícones nos botões */
+        .btn-icon {
+            font-size: 1.2rem;
+        }
+
+        /* --- Barra de Status Profissional --- */
+        .status-bar {
+            margin-top: 2rem;
+            padding: 10px 15px;
+            border-radius: 8px;
+            background-color: #f1f5f9;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: var(--transition);
+        }
+
+        /* Estados dinâmicos da barra de status via JS */
+        .status-bar.listening {
+            background-color: var(--status-listening);
+            color: var(--status-text-listening);
+            border-color: #fecaca;
+        }
+
+        .status-bar.success {
+            background-color: var(--status-success);
+            color: var(--status-text-success);
+            border-color: #a7f3d0;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <h1><span>📝</span> Smart Note Pro</h1>
+        <p class="subtitle">Seu bloco de notas com inteligência de voz e exportação profissional.</p>
+    </header>
+    
+    <div class="note-wrapper">
+        <textarea id="note-area" placeholder="Comece a digitar sua ideia ou clique em 'Gravar Notas por Voz'..."></textarea>
+    </div>
+    
+    <div class="controls-panel">
+        <button id="start-record" class="btn btn-voice">
+            <span class="btn-icon">🎤</span>
+            <span class="btn-text">Gravar Notas por Voz</span>
+        </button>
+        
+        <button onclick="selectAll()" class="btn btn-select">
+            <span class="btn-icon">📑</span>
+            <span class="btn-text">Selecionar Tudo</span>
+        </button>
+        
+        <button onclick="downloadPDF()" class="btn btn-pdf">
+            <span class="btn-icon">📄</span>
+            <span class="btn-text">Exportar como PDF Profissional</span>
+        </button>
+    </div>
+
+    <div id="status-bar" class="status-bar">
+        <span id="status-icon">⚪</span>
+        <span id="status-text">Aguardando comando...</span>
+    </div>
+</div>
+
+<script>
+    // --- MANTENDO TODA A LÓGICA ORIGINAL FUNCIONANDO ---
+
+    const noteArea = document.getElementById('note-area');
+    const btnRecord = document.getElementById('start-record');
+    
+    // Elementos da nova barra de status
+    const statusBar = document.getElementById('status-bar');
+    const statusText = document.getElementById('status-text');
+    const statusIcon = document.getElementById('status-icon');
+
+    // Função auxiliar para atualizar o status visualmente
+    function updateStatus(type, text) {
+        // Reseta classes
+        statusBar.className = 'status-bar';
+        statusText.innerText = text;
+
+        switch (type) {
+            case 'listening':
+                statusBar.classList.add('listening');
+                statusIcon.innerText = '🛑'; // Ícone de gravando
+                break;
+            case 'success':
+                statusBar.classList.add('success');
+                statusIcon.innerText = '✅';
+                break;
+            case 'error':
+                statusBar.classList.add('listening'); // Usa o vermelho para erro também
+                statusIcon.innerText = '⚠️';
+                break;
+            default:
+                statusIcon.innerText = '⚪';
+                break;
+        }
+    }
+
+    // --- FUNCIONALIDADE: COMANDO DE VOZ (Original) ---
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    if (SpeechRecognition) {
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'pt-BR';
+        recognition.interimResults = false;
+        recognition.continuous = false;
+
+        btnRecord.addEventListener('click', () => {
+            try {
+                recognition.start();
+                updateStatus('listening', "Ouvindo... Fale agora.");
+                btnRecord.disabled = true;
+                btnRecord.querySelector('.btn-text').innerText = "Gravando...";
+            } catch (e) {
+                // Previne erro se clicar duas vezes muito rápido
+                console.log("Reconhecimento já iniciado ou erro.");
+            }
+        });
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            // Adiciona o texto reconhecido ao que já existe
+            noteArea.value += (noteArea.value ? ' ' : '') + transcript;
+            updateStatus('success', "Texto adicionado com sucesso pela voz!");
+        };
+
+        recognition.onerror = (event) => {
+            console.error("Erro de reconhecimento:", event.error);
+            updateStatus('error', "Erro no reconhecimento: " + event.error);
+        };
+
+        recognition.onend = () => {
+            btnRecord.disabled = false;
+            btnRecord.querySelector('.btn-text').innerText = "Gravar Notas por Voz";
+            // Se não mudou para sucesso/erro, volta ao padrão
+            if(statusText.innerText === "Ouvindo... Fale agora.") {
+                updateStatus('default', "Aguardando comando...");
+            }
+        };
+
+    } else {
+        // Navegador não suporta
+        btnRecord.disabled = true;
+        btnRecord.style.opacity = '0.5';
+        updateStatus('error', "Desculpe, seu navegador não suporta comandos de voz.");
+    }
+
+    // --- FUNCIONALIDADE: SELECIONAR TUDO (Original) ---
+    function selectAll() {
+        noteArea.select();
+        // Opcional: focar na área de texto para mostrar a seleção em alguns dispositivos móveis
+        noteArea.focus(); 
+        updateStatus('success', "Todo o texto foi selecionado!");
+    }
+
+    // --- FUNCIONALIDADE: EXPORTAR PDF (Original) ---
+    async function downloadPDF() {
+        // Verifica se a biblioteca jsPDF foi carregada corretamente
+        if (!window.jspdf) {
+            alert("Erro: Biblioteca PDF não carregada. Verifique sua conexão.");
+            return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({
+            orientation: 'p',
+            unit: 'mm',
+            format: 'a4'
+        });
+        
+        const text = noteArea.value;
+        
+        if (!text.trim()) {
+            alert("O bloco de notas está vazio! Adicione algum conteúdo antes de exportar.");
+            updateStatus('error', "Falha na exportação: Nota vazia.");
+            return;
+        }
+
+        updateStatus('default', "Gerando PDF...");
+
+        // Configuração sutil de design no PDF
+        const margin = 20; // Margens maiores
+        const pageWidth = doc.internal.pageSize.width;
+        
+        // Título no PDF
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(18);
+        doc.setTextColor(79, 70, 229); // Cor Indigo
+        doc.text("Smart Note Pro - Documento", margin, 25);
+        
+        // Linha divisória
+        doc.setDrawColor(226, 232, 240);
+        doc.line(margin, 30, pageWidth - margin, 30);
+
+        // Texto do Conteúdo
+        doc.setFont("times", "normal"); // Fonte mais formal para o corpo
+        doc.setFontSize(12);
+        doc.setTextColor(30, 41, 59); // Cinza escuro
+
+        // Quebra automática de texto (Original mantido e ajustado)
+        const splitText = doc.splitTextToSize(text, pageWidth - (margin * 2));
+        doc.text(splitText, margin, 40);
+        
+        // Salva com nome profissional
+        doc.save("Nota_Profissional_SmartNote.pdf");
+        updateStatus('success', "PDF gerado e baixado com sucesso!");
+    }
+</script>
+
+</body>
+</html>
+
